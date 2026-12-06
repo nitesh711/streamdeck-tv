@@ -1,0 +1,1638 @@
+@@@FILE text README.md
+# StreamDeck TV
+
+IPTV player for Android TV (also works on phones/tablets). Plays M3U playlists with Google's ExoPlayer.
+
+## Remote control
+| Button | Action |
+|---|---|
+| ▲ / ▼ (or CH+ / CH−) | Next / previous channel (shows a preview, changes when you stop pressing) |
+| OK or ◀ | Channel guide (groups on the left, channels on the right) |
+| ▶ | Show channel info |
+| 0–9 | Type a channel number |
+| MENU | Favourite, last channel, reload, picture size, playback mode, playlists, open in VLC |
+| Hold OK on a channel in the guide (or MENU there) | Add / remove favourite |
+| BACK twice | Exit |
+
+## How it is built
+Every push to this repository builds the app on GitHub (Actions tab) and publishes it as a release.
+Latest APK: `https://github.com/<your-name>/<this-repo>/releases/latest/download/StreamDeck-TV.apk`
+@@@FILE text build.gradle.kts
+plugins {
+    id("com.android.application") version "8.5.2" apply false
+    id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+}
+@@@FILE text gradle.properties
+org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+android.useAndroidX=true
+android.nonTransitiveRClass=true
+kotlin.code.style=official
+@@@FILE text settings.gradle.kts
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "StreamDeckTV"
+include(":app")
+@@@FILE text app/build.gradle.kts
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "com.streamdeck.tv"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.streamdeck.tv"
+        minSdk = 21
+        targetSdk = 34
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+    }
+
+    // One fixed key so every new build installs over the previous one
+    signingConfigs {
+        create("shared") {
+            storeFile = file("streamdeck.keystore")
+            storePassword = "streamdeck"
+            keyAlias = "streamdeck"
+            keyPassword = "streamdeck"
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("shared")
+        }
+        debug {
+            signingConfig = signingConfigs.getByName("shared")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+}
+
+dependencies {
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
+    implementation("androidx.media3:media3-ui:1.4.1")
+    implementation("io.coil-kt:coil:2.7.0")
+}
+@@@FILE b64 app/streamdeck.keystore
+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
+@@@FILE text app/src/main/AndroidManifest.xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Runs on Android TV and also installs on phones/tablets -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:banner="@drawable/banner"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:theme="@style/Theme.StreamDeck"
+        android:usesCleartextTraffic="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+@@@FILE text app/src/main/java/com/streamdeck/tv/Adapters.kt
+package com.streamdeck.tv
+
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.recyclerview.widget.RecyclerView
+import coil.load
+
+class GroupAdapter(
+    private val onFocus: (Int) -> Unit,
+    private val onClick: (Int) -> Unit,
+) : RecyclerView.Adapter<GroupAdapter.VH>() {
+    var items: List<Pair<String, Int>> = emptyList()
+    var selected = 0
+
+    class VH(v: View) : RecyclerView.ViewHolder(v) {
+        val name: TextView = v.findViewById(R.id.gName)
+        val count: TextView = v.findViewById(R.id.gCount)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+        VH(LayoutInflater.from(parent.context).inflate(R.layout.item_group, parent, false))
+
+    override fun getItemCount() = items.size
+
+    override fun onBindViewHolder(h: VH, position: Int) {
+        val (name, count) = items[position]
+        h.name.text = name
+        h.count.text = count.toString()
+        h.itemView.isActivated = position == selected
+        h.itemView.setOnFocusChangeListener { _, has -> if (has) onFocus(h.bindingAdapterPosition) }
+        h.itemView.setOnClickListener { onClick(h.bindingAdapterPosition) }
+    }
+}
+
+class ChannelAdapter(
+    private val onClick: (Channel) -> Unit,
+    private val onLongClick: (Channel) -> Unit,
+) : RecyclerView.Adapter<ChannelAdapter.VH>() {
+    var items: List<Channel> = emptyList()
+    var playingUrl: String = ""
+    var favourites: Set<String> = emptySet()
+
+    class VH(v: View) : RecyclerView.ViewHolder(v) {
+        val num: TextView = v.findViewById(R.id.cNum)
+        val logo: ImageView = v.findViewById(R.id.cLogo)
+        val name: TextView = v.findViewById(R.id.cName)
+        val group: TextView = v.findViewById(R.id.cGroup)
+        val star: TextView = v.findViewById(R.id.cStar)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+        VH(LayoutInflater.from(parent.context).inflate(R.layout.item_channel, parent, false))
+
+    override fun getItemCount() = items.size
+
+    override fun onBindViewHolder(h: VH, position: Int) {
+        val c = items[position]
+        h.num.text = c.number.toString()
+        h.name.text = c.name
+        h.group.text = if (c.url == playingUrl) "▶ Now playing · ${c.group}" else c.group
+        h.star.text = if (c.url in favourites) "★" else ""
+        h.itemView.isSelected = c.url == playingUrl
+        loadLogo(h.logo, c)
+        h.itemView.setOnClickListener { onClick(c) }
+        h.itemView.setOnLongClickListener { onLongClick(c); true }
+    }
+}
+
+fun loadLogo(view: ImageView, c: Channel?) {
+    if (c == null || c.logo.isEmpty()) {
+        view.setImageResource(R.mipmap.ic_launcher)
+        return
+    }
+    view.load(c.logo) {
+        crossfade(true)
+        error(R.mipmap.ic_launcher)
+        placeholder(R.mipmap.ic_launcher)
+    }
+}
+@@@FILE text app/src/main/java/com/streamdeck/tv/M3u.kt
+package com.streamdeck.tv
+
+import java.net.URLDecoder
+
+data class Channel(
+    val name: String,
+    val logo: String,
+    val group: String,
+    val url: String,
+    val userAgent: String,
+    val referer: String,
+    val number: Int = 0,
+)
+
+/** M3U / M3U8 playlist reader: #EXTINF attributes, #EXTGRP, #EXTVLCOPT headers and Kodi-style "url|User-Agent=…". */
+object M3u {
+    private val attrRe = Regex("([\\w-]+)=\"([^\"]*)\"")
+
+    fun parse(text: String): List<Channel> {
+        val out = ArrayList<Channel>()
+        var name = ""
+        var logo = ""
+        var group = ""
+        var ua = ""
+        var ref = ""
+        for (raw in text.lineSequence()) {
+            val line = raw.trim().removePrefix("﻿")
+            if (line.isEmpty()) continue
+            when {
+                line.startsWith("#EXTM3U") -> Unit
+                line.startsWith("#EXTINF") -> {
+                    val attrs = HashMap<String, String>()
+                    attrRe.findAll(line).forEach { attrs[it.groupValues[1].lowercase()] = it.groupValues[2] }
+                    // the name starts after the first comma that follows the last quoted attribute
+                    val attrEnd = attrRe.findAll(line).lastOrNull()?.range?.last ?: -1
+                    val ci = line.indexOf(',', attrEnd + 1)
+                    name = if (ci >= 0) line.substring(ci + 1).trim() else ""
+                    if (name.isEmpty()) name = attrs["tvg-name"] ?: ""
+                    logo = attrs["tvg-logo"] ?: attrs["logo"] ?: ""
+                    group = (attrs["group-title"] ?: "").trim()
+                    ua = attrs["user-agent"] ?: attrs["http-user-agent"] ?: ua
+                    ref = attrs["http-referrer"] ?: attrs["referrer"] ?: attrs["http-referer"] ?: ref
+                }
+                line.startsWith("#EXTGRP:") -> if (group.isEmpty()) group = line.substring(8).trim()
+                line.startsWith("#EXTVLCOPT:") -> {
+                    val kv = line.substring(11)
+                    val eq = kv.indexOf('=')
+                    if (eq > 0) {
+                        val k = kv.substring(0, eq).trim().lowercase()
+                        val v = kv.substring(eq + 1).trim()
+                        if (k == "http-user-agent") ua = v
+                        if (k == "http-referrer" || k == "http-referer") ref = v
+                    }
+                }
+                line.startsWith("#") -> Unit
+                else -> {
+                    var url = line
+                    val pipe = url.indexOf('|')
+                    if (pipe > 0) {
+                        val extra = url.substring(pipe + 1)
+                        url = url.substring(0, pipe)
+                        for (part in extra.split('&')) {
+                            val e = part.indexOf('=')
+                            if (e <= 0) continue
+                            val k = part.substring(0, e).lowercase()
+                            val v = try { URLDecoder.decode(part.substring(e + 1), "UTF-8") } catch (x: Exception) { part.substring(e + 1) }
+                            if (k == "user-agent") ua = v
+                            if (k == "referer" || k == "referrer") ref = v
+                        }
+                    }
+                    val shown = name.ifEmpty { url.substringAfterLast('/').substringBefore('?').ifEmpty { url } }
+                    out.add(Channel(shown, logo, group.ifEmpty { "Uncategorised" }, url, ua, ref))
+                    name = ""; logo = ""; group = ""; ua = ""; ref = ""
+                }
+            }
+        }
+        return out
+    }
+}
+@@@FILE text app/src/main/java/com/streamdeck/tv/MainActivity.kt
+package com.streamdeck.tv
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.InputType
+import android.view.KeyEvent
+import android.view.View
+import android.widget.EditText
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.annotation.OptIn
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import java.util.concurrent.Executors
+
+@OptIn(UnstableApi::class)
+class MainActivity : AppCompatActivity() {
+
+    companion object {
+        const val G_FAV = "★  Favourites"
+        const val G_RECENT = "Recent"
+        const val G_ALL = "All channels"
+        const val MAX_RETRIES = 4
+        const val ZAP_DELAY = 650L
+    }
+
+    private lateinit var store: Store
+    private val ui = Handler(Looper.getMainLooper())
+    private val io = Executors.newSingleThreadExecutor()
+
+    private lateinit var playerView: PlayerView
+    private lateinit var statusBox: LinearLayout
+    private lateinit var spinner: ProgressBar
+    private lateinit var statusTitle: TextView
+    private lateinit var statusText: TextView
+    private lateinit var infoBar: LinearLayout
+    private lateinit var infoLogo: ImageView
+    private lateinit var infoName: TextView
+    private lateinit var infoSub: TextView
+    private lateinit var zapCard: LinearLayout
+    private lateinit var zapPrev: TextView
+    private lateinit var zapNext: TextView
+    private lateinit var zapNum: TextView
+    private lateinit var zapName: TextView
+    private lateinit var zapGroup: TextView
+    private lateinit var zapLogo: ImageView
+    private lateinit var numEntry: TextView
+    private lateinit var guide: LinearLayout
+    private lateinit var guideCount: TextView
+    private lateinit var groupList: RecyclerView
+    private lateinit var channelList: RecyclerView
+    private lateinit var groupAdapter: GroupAdapter
+    private lateinit var channelAdapter: ChannelAdapter
+
+    private var player: ExoPlayer? = null
+    private var all: List<Channel> = emptyList()
+    private var current: Channel? = null
+    private var previous: Channel? = null
+    private var retries = 0
+    private var altMode = false
+    private var triedAlt = false
+    private var errorShown = false
+    private var groupNames: List<String> = emptyList()
+    private var selectedGroup = G_ALL
+    private var guideItems: List<Channel> = emptyList()
+    private var zapList: List<Channel> = emptyList()
+    private var zapIndex = -1
+    private var numBuf = ""
+    private var lastBack = 0L
+
+    // ------------------------------------------------------------------ lifecycle
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        store = Store(this)
+        bindViews()
+        selectedGroup = store.lastGroup.ifEmpty { G_ALL }
+        applyAspect()
+        loadPlaylists(showToast = false)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        releasePlayer()
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        current?.let { startPlayer(it) }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        ui.removeCallbacksAndMessages(null)
+        io.shutdownNow()
+        releasePlayer()
+    }
+
+    private fun bindViews() {
+        playerView = findViewById(R.id.playerView)
+        statusBox = findViewById(R.id.statusBox)
+        spinner = findViewById(R.id.spinner)
+        statusTitle = findViewById(R.id.statusTitle)
+        statusText = findViewById(R.id.statusText)
+        infoBar = findViewById(R.id.infoBar)
+        infoLogo = findViewById(R.id.infoLogo)
+        infoName = findViewById(R.id.infoName)
+        infoSub = findViewById(R.id.infoSub)
+        zapCard = findViewById(R.id.zapCard)
+        zapPrev = findViewById(R.id.zapPrev)
+        zapNext = findViewById(R.id.zapNext)
+        zapNum = findViewById(R.id.zapNum)
+        zapName = findViewById(R.id.zapName)
+        zapGroup = findViewById(R.id.zapGroup)
+        zapLogo = findViewById(R.id.zapLogo)
+        numEntry = findViewById(R.id.numEntry)
+        guide = findViewById(R.id.guide)
+        guideCount = findViewById(R.id.guideCount)
+        groupList = findViewById(R.id.groupList)
+        channelList = findViewById(R.id.channelList)
+
+        playerView.useController = false
+
+        groupAdapter = GroupAdapter(
+            onFocus = { pos -> ui.removeCallbacks(groupSelect); pendingGroup = pos; ui.postDelayed(groupSelect, 220) },
+            onClick = { pos -> selectGroup(pos); focusChannel(0) },
+        )
+        groupList.layoutManager = LinearLayoutManager(this)
+        groupList.adapter = groupAdapter
+        groupList.itemAnimator = null
+
+        channelAdapter = ChannelAdapter(
+            onClick = { c -> closeGuide(); play(c) },
+            onLongClick = { c -> toggleFavourite(c) },
+        )
+        channelList.layoutManager = LinearLayoutManager(this)
+        channelList.adapter = channelAdapter
+        channelList.itemAnimator = null
+        channelList.setItemViewCacheSize(20)
+
+        showStatus("Loading channels…", "", spinner = true)
+    }
+
+    // ------------------------------------------------------------------ playlists
+
+    private fun loadPlaylists(showToast: Boolean) {
+        val urls = store.playlists
+        io.execute {
+            // 1) cached copy for an instant start
+            val cached = collectChannels(urls) { store.cached(it) }
+            if (cached.isNotEmpty()) ui.post { setChannels(cached, autoplay = current == null) }
+            // 2) fresh copy from the internet
+            val errors = ArrayList<String>()
+            val fresh = collectChannels(urls) { u ->
+                try { store.download(u) } catch (e: Exception) { errors.add(nameOf(u) + ": " + (e.message ?: "error")); store.cached(u) }
+            }
+            ui.post {
+                if (fresh.isNotEmpty()) setChannels(fresh, autoplay = current == null)
+                else if (cached.isEmpty()) showStatus("No channels", if (errors.isEmpty()) "Add a playlist from MENU → Playlists" else errors.joinToString("\n"), false)
+                if (errors.isNotEmpty() && fresh.isNotEmpty()) toast("Couldn't refresh: " + errors.joinToString("; "))
+                else if (showToast && errors.isEmpty()) toast("${fresh.size} channels loaded")
+            }
+        }
+    }
+
+    private fun collectChannels(urls: List<String>, text: (String) -> String?): List<Channel> {
+        val out = ArrayList<Channel>()
+        for (u in urls) {
+            val t = text(u) ?: continue
+            for (c in M3u.parse(t)) out.add(c.copy(number = out.size + 1))
+        }
+        return out
+    }
+
+    private fun nameOf(url: String) = url.substringAfterLast('/').substringBefore('?').ifEmpty { url }
+
+    private fun setChannels(list: List<Channel>, autoplay: Boolean) {
+        all = list
+        val cur = current
+        if (cur != null) current = list.firstOrNull { it.url == cur.url } ?: cur
+        rebuildGroups()
+        if (guide.visibility == View.VISIBLE) refreshGuide()
+        if (autoplay && list.isNotEmpty()) {
+            val last = store.lastUrl
+            play(list.firstOrNull { it.url == last } ?: list.first())
+        }
+    }
+
+    private fun rebuildGroups() {
+        val seen = LinkedHashSet<String>()
+        for (c in all) seen.add(c.group)
+        groupNames = listOf(G_FAV, G_RECENT, G_ALL) + seen
+        if (selectedGroup !in groupNames) selectedGroup = G_ALL
+    }
+
+    private fun channelsIn(group: String): List<Channel> = when (group) {
+        G_FAV -> { val f = store.favourites.toSet(); all.filter { it.url in f } }
+        G_RECENT -> { val byUrl = all.associateBy { it.url }; store.recents.mapNotNull { byUrl[it] } }
+        G_ALL -> all
+        else -> all.filter { it.group == group }
+    }
+
+    // ------------------------------------------------------------------ playback
+
+    private fun play(c: Channel, isRetry: Boolean = false) {
+        if (!isRetry) {
+            val cur = current
+            if (cur != null && cur.url != c.url) previous = cur
+            retries = 0
+            altMode = false
+            triedAlt = false
+            store.addRecent(c.url)
+            store.lastUrl = c.url
+        }
+        current = c
+        errorShown = false
+        showStatus("Tuning in…", c.name, spinner = true)
+        showInfo()
+        startPlayer(c)
+    }
+
+    private fun looksHls(url: String): Boolean {
+        val u = url.lowercase()
+        if (u.contains("m3u8")) return true
+        val path = u.substringBefore('?')
+        if (path.endsWith(".ts") || path.endsWith(".mp4") || path.endsWith(".mkv") || path.endsWith(".flv")) return false
+        if (Regex("/\\d+$").containsMatchIn(path)) return false // Xtream style live/user/pass/123
+        return path.endsWith(".m3u")
+    }
+
+    private fun startPlayer(c: Channel) {
+        releasePlayer()
+        val http = DefaultHttpDataSource.Factory()
+            .setUserAgent(c.userAgent.ifEmpty { Store.DEFAULT_UA })
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(15000)
+            .setReadTimeoutMs(20000)
+        if (c.referer.isNotEmpty()) http.setDefaultRequestProperties(mapOf("Referer" to c.referer))
+        val dataSource = DefaultDataSource.Factory(this, http)
+
+        // Smooth = big safety buffer and no speeding up to chase the live edge
+        val mode = store.bufferMode
+        val load = when (mode) {
+            "low" -> DefaultLoadControl.Builder().setBufferDurationsMs(8000, 20000, 1000, 2000)
+            "balanced" -> DefaultLoadControl.Builder().setBufferDurationsMs(20000, 40000, 2000, 4000)
+            else -> DefaultLoadControl.Builder().setBufferDurationsMs(30000, 60000, 2500, 6000)
+        }.setPrioritizeTimeOverSizeThresholds(true).build()
+        val live = MediaItem.LiveConfiguration.Builder()
+        when (mode) {
+            "low" -> Unit
+            "balanced" -> live.setTargetOffsetMs(12000)
+            else -> live.setTargetOffsetMs(24000).setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f)
+        }
+
+        val hls = looksHls(c.url) != altMode
+        val itemBuilder = MediaItem.Builder().setUri(c.url).setLiveConfiguration(live.build())
+        if (hls) itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+        val item = itemBuilder.build()
+
+        val source: MediaSource = if (hls) {
+            HlsMediaSource.Factory(dataSource).setAllowChunklessPreparation(true).createMediaSource(item)
+        } else {
+            val extractors = DefaultExtractorsFactory().setTsExtractorFlags(
+                DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
+            )
+            ProgressiveMediaSource.Factory(dataSource, extractors).createMediaSource(item)
+        }
+
+        val renderers = DefaultRenderersFactory(this).setEnableDecoderFallback(true)
+        val p = ExoPlayer.Builder(this, renderers).setLoadControl(load).build()
+        p.addListener(listener)
+        p.setMediaSource(source)
+        p.playWhenReady = true
+        p.prepare()
+        playerView.player = p
+        player = p
+    }
+
+    private fun releasePlayer() {
+        ui.removeCallbacks(retryRun)
+        player?.let {
+            it.removeListener(listener)
+            it.release()
+        }
+        player = null
+        playerView.player = null
+    }
+
+    private val retryRun = Runnable { current?.let { startPlayer(it) } }
+
+    private val listener = object : Player.Listener {
+        override fun onPlaybackStateChanged(state: Int) {
+            when (state) {
+                Player.STATE_READY -> { hideStatus(); retries = 0; updateInfo() }
+                Player.STATE_BUFFERING -> if (!errorShown && statusBox.visibility != View.VISIBLE) {
+                    ui.removeCallbacks(bufferingRun); ui.postDelayed(bufferingRun, 1200)
+                }
+                else -> Unit
+            }
+        }
+
+        override fun onVideoSizeChanged(videoSize: VideoSize) { updateInfo() }
+
+        override fun onPlayerError(error: PlaybackException) {
+            val c = current ?: return
+            val p = player
+            if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && p != null) {
+                p.seekToDefaultPosition(); p.prepare(); return
+            }
+            val formatProblem = error.errorCode in setOf(
+                PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+                PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
+                PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+                PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
+            )
+            if (formatProblem && !triedAlt) { // e.g. a .ts link that is really HLS, or the other way round
+                triedAlt = true
+                altMode = !altMode
+                startPlayer(c)
+                return
+            }
+            if (retries < MAX_RETRIES) {
+                retries++
+                showStatus("Reconnecting… ($retries/$MAX_RETRIES)", c.name, spinner = true)
+                ui.removeCallbacks(retryRun)
+                ui.postDelayed(retryRun, minOf(1000L shl (retries - 1), 8000L))
+                return
+            }
+            errorShown = true
+            releasePlayer()
+            showStatus(
+                "This channel isn’t playing",
+                "${friendly(error)}\n\nOK  try again   ·   ▲ ▼  other channels   ·   MENU  open in VLC",
+                spinner = false,
+            )
+        }
+    }
+
+    private val bufferingRun = Runnable {
+        val p = player ?: return@Runnable
+        if (p.playbackState == Player.STATE_BUFFERING && !errorShown) showStatus("Buffering…", "", spinner = true)
+    }
+
+    private fun friendly(e: PlaybackException): String = when (e.errorCode) {
+        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "The server refused the stream (it may be offline or geo-blocked)."
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Couldn’t connect to the stream."
+        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED -> "This TV can’t decode the channel’s video format."
+        else -> e.errorCodeName
+    }
+
+    private fun applyAspect() {
+        playerView.resizeMode = when (store.aspect) {
+            1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+            else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+        }
+    }
+
+    // ------------------------------------------------------------------ overlays
+
+    private fun showStatus(title: String, text: String, spinner: Boolean) {
+        ui.removeCallbacks(bufferingRun)
+        statusBox.visibility = View.VISIBLE
+        this.spinner.visibility = if (spinner) View.VISIBLE else View.GONE
+        statusTitle.text = title
+        statusText.text = text
+        statusText.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun hideStatus() {
+        ui.removeCallbacks(bufferingRun)
+        if (!errorShown) statusBox.visibility = View.GONE
+    }
+
+    private val hideInfo = Runnable { infoBar.visibility = View.GONE }
+
+    private fun showInfo() {
+        val c = current ?: return
+        updateInfo()
+        loadLogo(infoLogo, c)
+        infoBar.visibility = View.VISIBLE
+        ui.removeCallbacks(hideInfo)
+        ui.postDelayed(hideInfo, 5000)
+    }
+
+    private fun updateInfo() {
+        val c = current ?: return
+        infoName.text = "${c.number}   ${c.name}"
+        val h = player?.videoSize?.height ?: 0
+        val res = when {
+            h >= 2000 -> "4K"; h >= 1000 -> "1080p"; h >= 700 -> "720p"; h >= 540 -> "576p"; h > 0 -> "${h}p"; else -> ""
+        }
+        val parts = arrayListOf(c.group)
+        if (res.isNotEmpty()) parts.add(res)
+        if (c.url in store.favourites) parts.add("★ Favourite")
+        infoSub.text = parts.joinToString("   ·   ")
+    }
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+
+    // ------------------------------------------------------------------ zapping
+
+    private val zapCommit = Runnable {
+        val c = zapList.getOrNull(zapIndex)
+        zapList = emptyList(); zapIndex = -1
+        if (c != null && c.url != current?.url) play(c)
+        ui.removeCallbacks(hideZap); ui.postDelayed(hideZap, 1200)
+    }
+    private val hideZap = Runnable { zapCard.visibility = View.GONE }
+
+    /** ▲ ▼ shows a preview first; the channel only changes when you stop pressing. */
+    private fun zap(d: Int) {
+        if (all.isEmpty()) return
+        if (zapList.isEmpty()) {
+            val inGroup = channelsIn(selectedGroup)
+            zapList = if (inGroup.any { it.url == current?.url }) inGroup else all
+            zapIndex = zapList.indexOfFirst { it.url == current?.url }
+        }
+        val n = zapList.size
+        if (n == 0) return
+        zapIndex = if (zapIndex < 0) 0 else ((zapIndex + d) % n + n) % n
+        val cur = zapList[zapIndex]
+        zapNum.text = cur.number.toString()
+        zapName.text = cur.name
+        zapGroup.text = cur.group
+        loadLogo(zapLogo, cur)
+        val prev = zapList[((zapIndex - 1) % n + n) % n]
+        val next = zapList[(zapIndex + 1) % n]
+        zapPrev.text = if (n > 2) "▲  ${next.number}   ${next.name}" else ""
+        zapNext.text = if (n > 1) "▼  ${prev.number}   ${prev.name}" else ""
+        zapCard.visibility = View.VISIBLE
+        infoBar.visibility = View.GONE
+        ui.removeCallbacks(hideZap)
+        ui.removeCallbacks(zapCommit)
+        ui.postDelayed(zapCommit, ZAP_DELAY)
+    }
+
+    private val numCommit = Runnable {
+        val n = numBuf.toIntOrNull()
+        numBuf = ""
+        numEntry.visibility = View.GONE
+        val c = if (n != null) all.getOrNull(n - 1) else null
+        if (c != null) play(c) else toast("No channel $n")
+    }
+
+    private fun typeDigit(d: Int) {
+        numBuf = (numBuf + d).takeLast(5)
+        numEntry.text = "$numBuf-"
+        numEntry.visibility = View.VISIBLE
+        ui.removeCallbacks(numCommit)
+        ui.postDelayed(numCommit, 1500)
+    }
+
+    // ------------------------------------------------------------------ guide
+
+    private var pendingGroup = 0
+    private val groupSelect = Runnable { selectGroup(pendingGroup) }
+
+    private fun openGuide() {
+        if (all.isEmpty()) { toast("No channels yet — MENU → Playlists"); return }
+        infoBar.visibility = View.GONE
+        zapCard.visibility = View.GONE
+        guide.visibility = View.VISIBLE
+        refreshGuide()
+        val idx = guideItems.indexOfFirst { it.url == current?.url }
+        focusChannel(if (idx >= 0) idx else 0)
+    }
+
+    private fun closeGuide() {
+        ui.removeCallbacks(groupSelect)
+        guide.visibility = View.GONE
+        playerView.requestFocus()
+    }
+
+    private fun refreshGuide() {
+        groupAdapter.items = groupNames.map { it to channelsIn(it).size }
+        groupAdapter.selected = groupNames.indexOf(selectedGroup).coerceAtLeast(0)
+        groupAdapter.notifyDataSetChanged()
+        guideItems = channelsIn(selectedGroup)
+        channelAdapter.items = guideItems
+        channelAdapter.playingUrl = current?.url ?: ""
+        channelAdapter.favourites = store.favourites.toSet()
+        channelAdapter.notifyDataSetChanged()
+        guideCount.text = "$selectedGroup · ${guideItems.size}"
+        groupList.scrollToPosition(groupAdapter.selected)
+    }
+
+    private fun selectGroup(pos: Int) {
+        val g = groupNames.getOrNull(pos) ?: return
+        if (g == selectedGroup) return
+        selectedGroup = g
+        store.lastGroup = g
+        val old = groupAdapter.selected
+        groupAdapter.selected = pos
+        groupAdapter.notifyItemChanged(old)
+        groupAdapter.notifyItemChanged(pos)
+        guideItems = channelsIn(g)
+        channelAdapter.items = guideItems
+        channelAdapter.notifyDataSetChanged()
+        channelList.scrollToPosition(0)
+        guideCount.text = "$g · ${guideItems.size}"
+    }
+
+    private fun focusChannel(index: Int) {
+        if (guideItems.isEmpty()) {
+            groupList.post { groupList.findViewHolderForAdapterPosition(groupAdapter.selected)?.itemView?.requestFocus() }
+            return
+        }
+        val i = index.coerceIn(0, guideItems.size - 1)
+        (channelList.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(i, channelList.height / 3)
+        channelList.post {
+            val vh = channelList.findViewHolderForAdapterPosition(i)
+            if (vh != null) vh.itemView.requestFocus()
+            else channelList.post { channelList.findViewHolderForAdapterPosition(i)?.itemView?.requestFocus() }
+        }
+    }
+
+    private fun toggleFavourite(c: Channel) {
+        val now = store.toggleFavourite(c.url)
+        toast(if (now) "★ ${c.name} added to favourites" else "${c.name} removed from favourites")
+        if (guide.visibility == View.VISIBLE) {
+            channelAdapter.favourites = store.favourites.toSet()
+            channelAdapter.notifyDataSetChanged()
+            groupAdapter.items = groupNames.map { it to channelsIn(it).size }
+            groupAdapter.notifyDataSetChanged()
+        }
+        updateInfo()
+    }
+
+    // ------------------------------------------------------------------ menu
+
+    private fun showMenu() {
+        val c = current
+        val items = ArrayList<Pair<String, () -> Unit>>()
+        if (c != null) {
+            items.add((if (c.url in store.favourites) "Remove from favourites" else "★  Add to favourites") to { toggleFavourite(c) })
+            previous?.let { p -> items.add("Back to ${p.name}" to { play(p) }) }
+            items.add("Reload stream" to { play(c, isRetry = true) })
+            items.add("Open in VLC" to { openInVlc(c) })
+        }
+        items.add("Channel guide" to { openGuide() })
+        items.add("Picture: " + arrayOf("Fit", "Zoom", "Stretch")[store.aspect] to { pickAspect() })
+        items.add("Playback: " + modeLabel(store.bufferMode) to { pickBuffer() })
+        items.add("Playlists" to { playlistsDialog() })
+        items.add("Refresh playlists" to { loadPlaylists(showToast = true) })
+        AlertDialog.Builder(this)
+            .setTitle(c?.name ?: "StreamDeck TV")
+            .setItems(items.map { it.first }.toTypedArray()) { _, which -> items[which].second() }
+            .show()
+    }
+
+    private fun modeLabel(m: String) = when (m) { "low" -> "Low delay"; "balanced" -> "Balanced"; else -> "Smooth" }
+
+    private fun pickAspect() {
+        AlertDialog.Builder(this).setTitle("Picture")
+            .setSingleChoiceItems(arrayOf("Fit (keep black bars)", "Zoom to fill", "Stretch"), store.aspect) { d, which ->
+                store.aspect = which; applyAspect(); d.dismiss()
+            }.show()
+    }
+
+    private fun pickBuffer() {
+        val keys = arrayOf("smooth", "balanced", "low")
+        val labels = arrayOf("Smooth — fewest pauses (≈25 s behind live)", "Balanced (≈12 s behind live)", "Low delay — may pause on slow streams")
+        AlertDialog.Builder(this).setTitle("Playback")
+            .setSingleChoiceItems(labels, keys.indexOf(store.bufferMode).coerceAtLeast(0)) { d, which ->
+                store.bufferMode = keys[which]; d.dismiss(); current?.let { play(it, isRetry = true) }
+            }.show()
+    }
+
+    private fun playlistsDialog() {
+        val urls = store.playlists
+        val labels = urls.map { "✕  " + nameOf(it) } + "+  Add playlist link"
+        AlertDialog.Builder(this).setTitle("Playlists (select one to remove it)")
+            .setItems(labels.toTypedArray()) { _, which ->
+                if (which == urls.size) addPlaylistDialog()
+                else AlertDialog.Builder(this).setTitle("Remove ${nameOf(urls[which])}?")
+                    .setPositiveButton("Remove") { _, _ -> store.playlists = urls - urls[which]; loadPlaylists(showToast = true) }
+                    .setNegativeButton("Cancel", null).show()
+            }.show()
+    }
+
+    private fun addPlaylistDialog() {
+        val input = EditText(this).apply {
+            hint = "https://…/playlist.m3u"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine()
+        }
+        AlertDialog.Builder(this).setTitle("Playlist link")
+            .setView(input)
+            .setPositiveButton("Add") { _, _ ->
+                val u = input.text.toString().trim()
+                if (u.startsWith("http://") || u.startsWith("https://")) {
+                    store.playlists = store.playlists.filter { it != u } + u
+                    loadPlaylists(showToast = true)
+                } else toast("The link must start with http:// or https://")
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun openInVlc(c: Channel) {
+        val i = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(c.url), "video/*").setPackage("org.videolan.vlc")
+        try { startActivity(i) } catch (e: ActivityNotFoundException) {
+            try { startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(c.url), "video/*")) }
+            catch (e2: ActivityNotFoundException) { toast("Install VLC from the Play Store to use this") }
+        }
+    }
+
+    // ------------------------------------------------------------------ remote control
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val k = event.keyCode
+        if (guide.visibility == View.VISIBLE) {
+            if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE) {
+                if (event.action == KeyEvent.ACTION_UP) closeGuide()
+                return true
+            }
+            // ◀ from the channel list goes to the selected group; ▶ from the groups goes to the playing channel
+            if (event.action == KeyEvent.ACTION_DOWN && k == KeyEvent.KEYCODE_DPAD_LEFT && channelList.hasFocus()) {
+                val pos = groupAdapter.selected
+                groupList.scrollToPosition(pos)
+                groupList.post { groupList.findViewHolderForAdapterPosition(pos)?.itemView?.requestFocus() }
+                return true
+            }
+            if (event.action == KeyEvent.ACTION_DOWN && k == KeyEvent.KEYCODE_DPAD_RIGHT && groupList.hasFocus()) {
+                ui.removeCallbacks(groupSelect)
+                val focused = groupList.focusedChild?.let { groupList.getChildAdapterPosition(it) } ?: RecyclerView.NO_POSITION
+                if (focused != RecyclerView.NO_POSITION) selectGroup(focused)
+                val idx = guideItems.indexOfFirst { it.url == current?.url }
+                focusChannel(if (idx >= 0) idx else 0)
+                return true
+            }
+            if (k == KeyEvent.KEYCODE_MENU && event.action == KeyEvent.ACTION_UP) {
+                val pos = channelList.focusedChild?.let { channelList.getChildAdapterPosition(it) } ?: RecyclerView.NO_POSITION
+                if (pos != RecyclerView.NO_POSITION) guideItems.getOrNull(pos)?.let { toggleFavourite(it) }
+                return true
+            }
+            return super.dispatchKeyEvent(event)
+        }
+        if (event.action == KeyEvent.ACTION_UP) {
+            // swallow key-ups we handled on key-down (BACK is handled here so it doesn't close the app by accident)
+            if (k == KeyEvent.KEYCODE_BACK) return handleBack()
+            return true
+        }
+        if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
+        when (k) {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> zap(+1)
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> zap(-1)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                if (event.repeatCount > 0) return true
+                if (zapList.isNotEmpty()) { ui.removeCallbacks(zapCommit); zapCommit.run() }
+                else if (errorShown) current?.let { play(it, isRetry = true) }
+                else openGuide()
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_TV_INPUT -> openGuide()
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_INFO -> showInfo()
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> {
+                if (errorShown) current?.let { openInVlc(it) } else showMenu()
+            }
+            KeyEvent.KEYCODE_LAST_CHANNEL, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> previous?.let { play(it) }
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE ->
+                player?.let { it.playWhenReady = !it.playWhenReady }
+            KeyEvent.KEYCODE_PROG_RED -> current?.let { toggleFavourite(it) }
+            KeyEvent.KEYCODE_BACK -> Unit
+            in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> typeDigit(k - KeyEvent.KEYCODE_0)
+            in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> typeDigit(k - KeyEvent.KEYCODE_NUMPAD_0)
+            else -> return super.dispatchKeyEvent(event)
+        }
+        return true
+    }
+
+    private fun handleBack(): Boolean {
+        when {
+            zapCard.visibility == View.VISIBLE -> { ui.removeCallbacks(zapCommit); zapList = emptyList(); zapIndex = -1; zapCard.visibility = View.GONE }
+            numEntry.visibility == View.VISIBLE -> { ui.removeCallbacks(numCommit); numBuf = ""; numEntry.visibility = View.GONE }
+            infoBar.visibility == View.VISIBLE -> infoBar.visibility = View.GONE
+            System.currentTimeMillis() - lastBack < 2000 -> finish()
+            else -> { lastBack = System.currentTimeMillis(); Toast.makeText(this, "Press BACK again to exit", Toast.LENGTH_SHORT).show() }
+        }
+        return true
+    }
+}
+@@@FILE text app/src/main/java/com/streamdeck/tv/Store.kt
+package com.streamdeck.tv
+
+import android.content.Context
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Saved settings, favourites, recents and cached playlist text. */
+class Store(ctx: Context) {
+    companion object {
+        const val DEFAULT_PLAYLIST =
+            "https://gist.githubusercontent.com/nitesh711/37d1e0267bf0b87dba9bcc29f6c7b48b/raw/def8c560d5321719adaae7bebc82d204b5001f1c/working_hindi.m3u"
+        const val DEFAULT_UA = "VLC/3.0.20 LibVLC/3.0.20"
+    }
+
+    private val p = ctx.getSharedPreferences("streamdeck", Context.MODE_PRIVATE)
+    private val dir = File(ctx.filesDir, "playlists").apply { mkdirs() }
+
+    var playlists: List<String>
+        get() = (p.getString("playlists", null) ?: DEFAULT_PLAYLIST).split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+        set(v) = p.edit().putString("playlists", v.joinToString("\n")).apply()
+
+    var favourites: List<String>
+        get() = (p.getString("favs", "") ?: "").split('\n').filter { it.isNotEmpty() }
+        set(v) = p.edit().putString("favs", v.joinToString("\n")).apply()
+
+    var recents: List<String>
+        get() = (p.getString("recents", "") ?: "").split('\n').filter { it.isNotEmpty() }
+        set(v) = p.edit().putString("recents", v.take(40).joinToString("\n")).apply()
+
+    var lastUrl: String
+        get() = p.getString("last", "") ?: ""
+        set(v) = p.edit().putString("last", v).apply()
+
+    /** smooth | balanced | low */
+    var bufferMode: String
+        get() = p.getString("buffer", "smooth") ?: "smooth"
+        set(v) = p.edit().putString("buffer", v).apply()
+
+    /** 0 fit, 1 zoom, 2 stretch */
+    var aspect: Int
+        get() = p.getInt("aspect", 0)
+        set(v) = p.edit().putInt("aspect", v).apply()
+
+    var lastGroup: String
+        get() = p.getString("group", "") ?: ""
+        set(v) = p.edit().putString("group", v).apply()
+
+    fun addRecent(url: String) { recents = listOf(url) + recents.filter { it != url } }
+
+    fun toggleFavourite(url: String): Boolean {
+        val f = favourites
+        return if (url in f) { favourites = f - url; false } else { favourites = f + url; true }
+    }
+
+    private fun cacheFile(url: String) = File(dir, Integer.toHexString(url.hashCode()) + ".m3u")
+    fun cached(url: String): String? = cacheFile(url).let { if (it.exists()) it.readText() else null }
+
+    /** Downloads a playlist (follows http↔https redirects) and caches it. Runs on a background thread. */
+    fun download(url: String): String {
+        var target = url
+        repeat(6) {
+            val c = URL(target).openConnection() as HttpURLConnection
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 15000
+            c.readTimeout = 30000
+            c.setRequestProperty("User-Agent", DEFAULT_UA)
+            val code = c.responseCode
+            if (code in 300..399) {
+                val loc = c.getHeaderField("Location") ?: throw Exception("Bad redirect")
+                target = URL(URL(target), loc).toString()
+                c.disconnect()
+                return@repeat
+            }
+            if (code !in 200..299) { c.disconnect(); throw Exception("HTTP $code") }
+            val text = c.inputStream.bufferedReader().use { it.readText() }
+            c.disconnect()
+            if (!text.contains("#EXTINF") && !text.contains("http")) throw Exception("Not an M3U playlist")
+            cacheFile(url).writeText(text)
+            return text
+        }
+        throw Exception("Too many redirects")
+    }
+}
+@@@FILE text app/src/main/res/xml/network_security_config.xml
+<?xml version="1.0" encoding="utf-8"?>
+<!-- IPTV streams are often plain http:// — allow them -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
+@@@FILE b64 app/src/main/res/mipmap-hdpi/ic_launcher.png
+iVBORw0KGgoAAAANSUhEUgAAAEgAAABICAMAAABiM0N1AAAASFBMVEXvqLbDVG6JPVI9MTyjYHL/wdBsTllBMj1hLUCoeoe0go8UEBugRl/9aor+tMIKCxWdRF2nSGIuGyh8OE3+cZL8sL7DiZZWKTuveWcNAAAAGHRSTlP////////////////////////////////gEcFnAAABJ0lEQVR42u3X0W6DMAwF0ECBsoVix4H6//90YdOkVdywekXai+8jhqMQEgMhnpTgkEMOOVRCIL9VAFRKskv8vABV5IH6AVHkGwiXAg0B5P1CGGoWBC1NpK6fQfogBCBS6BRJZZ1XAIW+g1Bbg9ordMrBuw3KF4cccugI+q+9prdKJIY5rPuEfiDY2HiByUTDDBtbR5WePXbNLp2Ws+n6dt9noAoEXxVHqb5FNJuisdL8x2RMhiMiSWxMUvz4E0+7cJrA0e9afhbiNGoqAz0BUpJco4wQfVGvQ9vyUsbzZ4S274sMpD+MSPIZt0ZRp3TCZEetrSUbJC1+ZDZoSlxfjyZoOtghNShGNu7axIJb7TYdlrRSa7UkpkQyfbA/12n978ghhxx6NR/Kf/pmuRwVJgAAAABJRU5ErkJggg==
+@@@FILE text app/src/main/res/values/strings.xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">StreamDeck TV</string>
+</resources>
+@@@FILE text app/src/main/res/values/themes.xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.StreamDeck" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="colorPrimary">#FF6B8B</item>
+        <item name="colorAccent">#FF6B8B</item>
+        <item name="android:colorBackground">#121119</item>
+    </style>
+</resources>
+@@@FILE b64 app/src/main/res/drawable-xhdpi/banner.png
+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
+@@@FILE b64 app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAMAAADQmBKKAAAASFBMVEWmaXnOk6D/wc9kLkEdFCCxfosUEBugRl/+a4v+s8EKCxWdRF2pSWNWKTv8sL5QOkYvGif/cZOJPVNyNEg1JzNnS1fRWnb3rrwwPKkQAAAAGHRSTlP////////////////////////////////gEcFnAAACJElEQVR42u3a3W7DIAwF4Py0JBiSJpA27/+mg3STdtFqNpsjpB3fB30CGsNJG1NZNQABBBBAAAEEEEAAAQQQQAABBBBAAFUCIl79wUMsENEycWox9P2h7cap7T3pHYimZuTVI3yNTnRvLav29k4yEIVxZYLG9fGcJLpcO2tnO/9cydSQBESRzTlElzw6Xbt95s1QQndvRC9BtIyiWn0anO7dbvm1d69X7TVoWGWicSFDrZ0FoNm2bBCZh9CzxvT7stLaiAsSrlgCOaKbaILyFN0UQQEggAACCCCAAAIIIIAAAggggM4DGRLf7ft0t9+trPaND3J1pR/yfMgd+ZAQJMiHxAnakelRo5agHSJxxphFWhnjM4VdhSmsUUxh68up60vyuUMXVsGnhcukWAuR+NOC84rleiNL8k1MDynW4IMh0aeFxBk0yyWR5NOC1+UcoknQy+IZoCBYMscGla+s8wv7gMYHOV+82XRAvg++cHlVQHnQ9MIaXE0gWuJQsm5qoHwuiAVbSQ+U+/Ak30qaoIMk3Uq6oPxQL1s3bdDnVqoIdJBCVaDclQVN54QZMhPfc8IeMrLfvjIo75+KfmUlL2vVN7X0HaTdy4oavl63n8qORFqgok6vd2Icois9wyqByk6LQpAxgd8AfnET4oOqu5dVd3M11J9wtxeGnnWlH9XlQ8/TRFUJWn0ZI/5xDhBAAAEEEEAAAQQQQAABBBBAAAH0L0AfQq5C7I4EQGgAAAAASUVORK5CYII=
+@@@FILE text app/src/main/res/layout/activity_main.xml
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000"
+    android:keepScreenOn="true">
+
+    <androidx.media3.ui.PlayerView
+        android:id="@+id/playerView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:focusable="false"
+        app:resize_mode="fit"
+        app:show_buffering="never"
+        app:surface_type="surface_view"
+        app:use_controller="false" />
+
+    <!-- loading / error message -->
+    <LinearLayout
+        android:id="@+id/statusBox"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <ProgressBar
+            android:id="@+id/spinner"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:indeterminateTint="#FF6B8B" />
+
+        <TextView
+            android:id="@+id/statusTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center"
+            android:textColor="#F3F1F7"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/statusText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:maxWidth="560dp"
+            android:textColor="#A19CB2"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <!-- channel info bar -->
+    <LinearLayout
+        android:id="@+id/infoBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@drawable/bg_info"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="48dp"
+        android:paddingTop="56dp"
+        android:paddingEnd="48dp"
+        android:paddingBottom="32dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/infoLogo"
+            android:layout_width="84dp"
+            android:layout_height="84dp"
+            android:background="@drawable/bg_logo"
+            android:padding="6dp"
+            android:scaleType="fitCenter" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="20dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/infoName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#FFFFFF"
+                android:textSize="30sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_live"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text="LIVE"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/infoSub"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:textColor="#C9C3D6"
+                    android:textSize="16sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/infoHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:lineSpacingExtra="4dp"
+            android:text="▲ ▼  change channel\nOK  channel guide\nMENU  options"
+            android:textColor="#8C8799"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <!-- zap preview card -->
+    <LinearLayout
+        android:id="@+id/zapCard"
+        android:layout_width="460dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="48dp"
+        android:layout_marginBottom="48dp"
+        android:background="@drawable/bg_panel"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/zapPrev"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="12dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="8dp"
+            android:textColor="#6E697F"
+            android:textSize="16sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#14FFFFFF"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/zapNum"
+                android:layout_width="64dp"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:textColor="#FF6B8B"
+                android:textSize="28sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/zapLogo"
+                android:layout_width="60dp"
+                android:layout_height="60dp"
+                android:layout_marginStart="14dp"
+                android:background="@drawable/bg_logo"
+                android:padding="5dp"
+                android:scaleType="fitCenter" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/zapName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#FFFFFF"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/zapGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#A19CB2"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/zapNext"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="12dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="4dp"
+            android:textColor="#6E697F"
+            android:textSize="16sp" />
+    </LinearLayout>
+
+    <!-- number entry -->
+    <TextView
+        android:id="@+id/numEntry"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_margin="40dp"
+        android:background="@drawable/bg_panel"
+        android:paddingStart="24dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="6dp"
+        android:textColor="#FF6B8B"
+        android:textSize="48sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <!-- channel guide -->
+    <LinearLayout
+        android:id="@+id/guide"
+        android:layout_width="860dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_guide"
+        android:orientation="vertical"
+        android:paddingStart="40dp"
+        android:paddingTop="32dp"
+        android:paddingEnd="80dp"
+        android:paddingBottom="16dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="bottom"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Channels"
+                android:textColor="#FFFFFF"
+                android:textSize="28sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/guideCount"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_weight="1"
+                android:paddingBottom="4dp"
+                android:textColor="#8C8799"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="14dp"
+            android:text="OK  watch   ·   MENU  add to favourites   ·   BACK  close"
+            android:textColor="#6E697F"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/groupList"
+                android:layout_width="230dp"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingBottom="40dp"
+                android:scrollbars="none" />
+
+            <View
+                android:layout_width="1dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="12dp"
+                android:background="#22FFFFFF" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/channelList"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:clipToPadding="false"
+                android:paddingBottom="40dp"
+                android:scrollbars="none" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
+@@@FILE text app/src/main/res/layout/item_channel.xml
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="68dp"
+    android:layout_marginBottom="4dp"
+    android:background="@drawable/bg_item"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="10dp"
+    android:paddingEnd="16dp">
+
+    <TextView
+        android:id="@+id/cNum"
+        android:layout_width="44dp"
+        android:layout_height="wrap_content"
+        android:duplicateParentState="true"
+        android:gravity="end"
+        android:textColor="@color/text_sub"
+        android:textSize="14sp" />
+
+    <ImageView
+        android:id="@+id/cLogo"
+        android:layout_width="50dp"
+        android:layout_height="50dp"
+        android:layout_marginStart="14dp"
+        android:background="@drawable/bg_logo"
+        android:padding="4dp"
+        android:scaleType="fitCenter" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_weight="1"
+        android:duplicateParentState="true"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/cName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:duplicateParentState="true"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/text_item"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/cGroup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:duplicateParentState="true"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/text_sub"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/cStar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:duplicateParentState="true"
+        android:textColor="@color/text_item"
+        android:textSize="20sp" />
+</LinearLayout>
+@@@FILE text app/src/main/res/layout/item_group.xml
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="52dp"
+    android:layout_marginBottom="4dp"
+    android:background="@drawable/bg_item"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="16dp"
+    android:paddingEnd="14dp">
+
+    <TextView
+        android:id="@+id/gName"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:duplicateParentState="true"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/text_item"
+        android:textSize="17sp" />
+
+    <TextView
+        android:id="@+id/gCount"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:duplicateParentState="true"
+        android:textColor="@color/text_sub"
+        android:textSize="14sp" />
+</LinearLayout>
+@@@FILE b64 app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAMAAABlApw1AAAASFBMVEVeN0ZPKTkkGiWFO1JqTVmdY3O4hJH/wM7RlKKodoPnYX8UEBugRl7+aor+s8ENDBecRF2kR2EtGif8sL7CiZb+cJHvqLbEVG58qDiUAAAAGHRSTlP////////////////////////////////gEcFnAAADSklEQVR42u3c626jMBAFYNtckhbC2NDA+7/pDiSRurtSqWfcDkhnflYC/AU7YPs0rjt5OQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4GgAyq6fO0s+gE80Ztd/V+c/BP1ZJAAa3XLLrsWN9PdZ6nbOrmvjdwlu7+OPt/s9H8DHxE/XpnoeZNWOpAFQWAStfxqW8Lo2NcMwTfmtn/ig2ZMGIG//KqBX+y+T8AYMLAgkBlBUtJ8FkR79ZxC3fxVcxXeAxpuytg5MVw1gmC81SQHVXdf+e8WXJqdqPx/cigGLFrCOAh7BKgDfg6++idxP9qCtD9GHEjANDgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfgfQvWvb/84noVa7yTd4Eu5SJu0uZSLtPve2SxmkAKcFrPeewqDsQW9kvFOvGwRfD4GdrITuFtwfV6YwKQTz5Y0UaZVek1bpX2mVehAL5su1I03gSZ5XeWZVXoI1/JNfw6UNpIqckV84fpVft+Xzdx+FVngDGiJtZo581SyZ1VT/hN048le3H7nV1IEKxC5JVGXOQgi+aj49dRULvnbB5MMNhYKv3kWjqjg+qw6+umRaLuiCr12V+mhZKY6q4GuVYm9au4Kdlznr9q+CShF85f7T2wu8eD7g7W/AChDPB47Qg7ZREKST+igExMKC8bcBZYeOAcDxgfG8AL7gyM/vYgQLAP/jU5VKfQOYANaJXCw0FGwA6+G+L9KPrAB8E8oMBTNAKYIh4LGmoR3NpoCuwGg2Bqzn0fUjc8BrKJwXsBF4bnpiwGN1IJ4YQMGfuQtt30Tn7ULaZ4H5c0D7NDZ+Eo9O+0pnCeA3Uv1LtR1ga3467dvoc1amnxBYzciKzYuN5sSuLzWtNwEUmxCbrAslV25JwgQQU8l1LYuVuRgPsTZ6gP2Zx0pxFAMOsrxeyQNPxwB4OvceWezkgBDNdyn7NGoSW+O60m9n4H3ipPqBpG57IUtmu9xpd597P7HVcVTCKmcQKx+oQFol//fVStU34iruwHGhbwWG8FuLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABARv0BWOm20lpVq/4AAAAASUVORK5CYII=
+@@@FILE b64 app/src/main/res/mipmap-xhdpi/ic_launcher.png
+iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAMAAADVRocKAAAASFBMVEUaFiFTOEVnSlbSW3fTlqT/wdCSaHVHND+mdoIUEBugRl79aor+s8GcRF0KCxalR2EmGCR6N0z/cZLxqbf7sL5NJjaJPVOKYm4XjamxAAAAGHRSTlP////////////////////////////////gEcFnAAABmUlEQVR42u3Y607EIBAF4HbbrkLLAcrCvv+bOqwmmjXMNJJGE+fEf0W+5VYmHczJGRRQQAEFFFBAgT8KgIncAhIAk0srMeC9yeXeyiWAB5CnvZ01ojaZt3bSBRyAsO4rkz0DQ9pu7Wzbk/AEeLb/dZ0MXpfEjOC2zcwIYFYp2XDdP4QXtIEg9b/nQQRGBRRQQAEFFPhlwGCShICZ+uCSBg6I/KW/O+CyJEZIyx1sXWQ5YaeiwuC6ML9/mQ0PILZnaSr1n2kMc2plvgJCbQqEVuhZ/eObiMXv9/L1M+HReghMSS4Xv7m4jpRs+ClC9J0p7CIje9cZH1mgeGdbce1HXxpZF5hXhXEM4P0hwf8MoAfZeevOBBCi9eI8dQCBDhhtMoHoAOp7iI6JsBR9QD3otBT+RIAaDdmdCtAgRu609AK00uXEKfrYSCcBtcEo7dMOgC7zA4e5ZwTiGegB6CUhn+IuwB7qXgDqhcbscHuof2c4INAidt5oma+Lcu+dPAp1EcIYeyJ9UhO++B2IfphVQAEFFFBAgX8KvAEJZ3I3eOz5IAAAAABJRU5ErkJggg==
+@@@FILE text app/src/main/res/drawable/bg_guide.xml
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="0" android:startColor="#F70B0A10" android:centerColor="#EE0B0A10" android:endColor="#000B0A10" />
+</shape>
+@@@FILE text app/src/main/res/drawable/bg_info.xml
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="90" android:startColor="#F00B0A10" android:centerColor="#B30B0A10" android:endColor="#000B0A10" />
+</shape>
+@@@FILE text app/src/main/res/drawable/bg_item.xml
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <solid android:color="#FF6B8B" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+    <item android:state_selected="true">
+        <shape android:shape="rectangle">
+            <solid android:color="#33FF6B8B" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+    <item android:state_activated="true">
+        <shape android:shape="rectangle">
+            <solid android:color="#26FFFFFF" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#00000000" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+</selector>
+@@@FILE text app/src/main/res/drawable/bg_live.xml
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FF5A5A" />
+    <corners android:radius="4dp" />
+</shape>
+@@@FILE text app/src/main/res/drawable/bg_logo.xml
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#1AFFFFFF" />
+    <corners android:radius="10dp" />
+</shape>
+@@@FILE text app/src/main/res/drawable/bg_panel.xml
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#E6121119" />
+    <corners android:radius="18dp" />
+    <stroke android:width="1dp" android:color="#22FFFFFF" />
+</shape>
+@@@FILE b64 app/src/main/res/mipmap-mdpi/ic_launcher.png
+iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAAASFBMVEVeN0f/wM9+XWglGibspbOIPVOmeodEND+acn4UEBv9aor+tcObRF0NDBegRl+oSGL8sL7+cZJQJjcsGSa3hZG4UGnCVG7CiZa73Aq+AAAAGHRSTlP////////////////////////////////gEcFnAAAA20lEQVR42u2VUQ6DIAxA69BtKKVCZbv/TYebiwUXiF+Lie8LGl9aoVbQO4FTOLaAGb8iUkDdPQQBNML0FFwVpgK53q30DtSQ0LQahYDcpzi6NO0oaAeoCqPMMJ7Cv4TSxc2tkeLLrTE3X6DwhYJHvF0nwZ0xa2/2RThvb08VIMtgyAgo2X1CnJzSLNiFuPQdrfslWBRiiTHLDkHFT9ibPRniCGAjq6qWxJC+RUV4P14sSRm7nmBc5seaC3EKkZXXZDcXZ1QqMJgi3aaXUJUmqtK4GcZY5PwDHV14AdHIYFLc0B6SAAAAAElFTkSuQmCC
+@@@FILE text app/src/main/res/color/text_item.xml
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:color="#2A0912" />
+    <item android:state_selected="true" android:color="#FFB3C3" />
+    <item android:color="#F3F1F7" />
+</selector>
+@@@FILE text app/src/main/res/color/text_sub.xml
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:color="#802A0912" />
+    <item android:color="#8C8799" />
+</selector>
