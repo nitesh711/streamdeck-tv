@@ -29,6 +29,14 @@ jobs:
               print('wrote', path)
           PY
 
+      # The web player libraries (same versions as the Windows app)
+      - name: Add player libraries
+        run: |
+          mkdir -p app/src/main/assets/web/vendor
+          curl -sSfL https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js -o app/src/main/assets/web/vendor/hls.min.js
+          curl -sSfL https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.js -o app/src/main/assets/web/vendor/mpegts.js
+          ls -la app/src/main/assets/web app/src/main/assets/web/vendor
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
