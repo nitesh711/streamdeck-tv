@@ -1,0 +1,61 @@
+name: Build Android TV app
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The whole Android project is packed in bundle.txt (one text file, easy to upload)
+      - name: Unpack project
+        run: |
+          python3 - <<'PY'
+          import base64, os, re
+          src = open('bundle.txt', encoding='utf-8').read()
+          for m in re.finditer(r'^@@@FILE (b64|text) (\S+)\n(.*?)(?=^@@@FILE |\Z)', src, re.S | re.M):
+              kind, path, body = m.groups()
+              os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+              if kind == 'b64':
+                  open(path, 'wb').write(base64.b64decode(body.strip()))
+              else:
+                  open(path, 'w', encoding='utf-8', newline='\n').write(body)
+              print('wrote', path)
+          PY
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build APK
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk StreamDeck-TV.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StreamDeck-TV
+          path: StreamDeck-TV.apk
+
+      # Publishes the APK at a fixed link the TV's Downloader app can open:
+      # https://github.com/<you>/<repo>/releases/latest/download/StreamDeck-TV.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: StreamDeck TV 1.0.${{ github.run_number }}
+          files: StreamDeck-TV.apk
+          make_latest: "true"
